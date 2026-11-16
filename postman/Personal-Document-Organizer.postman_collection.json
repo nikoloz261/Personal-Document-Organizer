@@ -1,0 +1,1471 @@
+{
+  "info": {
+    "name": "Personal Document Organizer",
+    "description": "Start the application first (http://localhost:8080), then run the whole collection in order. Each request saves the ids it creates into collection variables and checks the response with tests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "folderId",
+      "value": ""
+    },
+    {
+      "key": "documentId",
+      "value": ""
+    },
+    {
+      "key": "secondDocumentId",
+      "value": ""
+    },
+    {
+      "key": "tagId",
+      "value": ""
+    },
+    {
+      "key": "filePath",
+      "value": ""
+    },
+    {
+      "key": "soonDate",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Folders",
+      "description": "CRUD for folders, pagination/sorting and error handling.",
+      "item": [
+        {
+          "name": "Create folder",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const folder = pm.response.json();",
+                  "pm.test(\"Folder has an id and a createdAt time\", () => {",
+                  "    pm.expect(folder.id).to.be.a(\"number\");",
+                  "    pm.expect(folder.createdAt).to.be.a(\"string\");",
+                  "});",
+                  "pm.collectionVariables.set(\"folderId\", folder.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders"
+              ]
+            },
+            "description": "@PostMapping + @Valid @RequestBody. Saves the new id into {{folderId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Personal\",\n  \"description\": \"Private papers\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create folder - validation error (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test(\"Error lists the invalid field\", () => {",
+                  "    pm.expect(pm.response.json().errors.name).to.eql(\"Folder name is required\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders"
+              ]
+            },
+            "description": "JSR-303 validation: blank name is rejected with a list of invalid fields.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"description\": \"Name is missing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get all folders (paged and sorted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Response is a page of folders\", () => {",
+                  "    pm.expect(body.content).to.be.an(\"array\");",
+                  "    pm.expect(body.page.number).to.eql(0);",
+                  "    pm.expect(body.page.size).to.eql(5);",
+                  "    pm.expect(body.page.totalElements).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders?page=0&size=5&sort=name,asc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                },
+                {
+                  "key": "sort",
+                  "value": "name,asc"
+                }
+              ]
+            },
+            "description": "Server-side pagination and sorting with Pageable: ?page=0&size=5&sort=name,asc"
+          }
+        },
+        {
+          "name": "Get folder by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Returns the created folder\", () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"folderId\")));",
+                  "    pm.expect(pm.response.json().name).to.eql(\"Personal\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}"
+              ]
+            },
+            "description": "@PathVariable example."
+          }
+        },
+        {
+          "name": "Update folder",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Name and description are updated\", () => {",
+                  "    pm.expect(pm.response.json().name).to.eql(\"Personal (updated)\");",
+                  "    pm.expect(pm.response.json().description).to.eql(\"Private papers and IDs\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}"
+              ]
+            },
+            "description": "@PutMapping with @PathVariable + @Valid @RequestBody.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Personal (updated)\",\n  \"description\": \"Private papers and IDs\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get folder - not found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));",
+                  "",
+                  "pm.test(\"Error explains what was not found\", () => {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"Folder not found with id 999999\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "999999"
+              ]
+            },
+            "description": "Missing resources return 404 with a clear message."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Tags",
+      "description": "Tags are later assigned to documents (many-to-many).",
+      "item": [
+        {
+          "name": "Create tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const tag = pm.response.json();",
+                  "pm.test(\"Tag has an id, name and color\", () => {",
+                  "    pm.expect(tag.id).to.be.a(\"number\");",
+                  "    pm.expect(tag.name).to.eql(\"important\");",
+                  "    pm.expect(tag.color).to.eql(\"#FF5733\");",
+                  "});",
+                  "pm.collectionVariables.set(\"tagId\", tag.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ]
+            },
+            "description": "Saves the new id into {{tagId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"important\",\n  \"color\": \"#FF5733\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create tag - invalid color (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test(\"Color must be a hex code\", () => {",
+                  "    pm.expect(pm.response.json().errors.color).to.eql(\"Color must be a hex code like #FF5733\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ]
+            },
+            "description": "@Pattern validation on the color field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"tax\",\n  \"color\": \"red\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get all tags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Contains the created tag\", () => {",
+                  "    pm.expect(pm.response.json().map(tag => tag.id)).to.include(Number(pm.collectionVariables.get(\"tagId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tags"
+              ]
+            },
+            "description": "All tags sorted by name (Sort.by(\"name\"))."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Documents",
+      "description": "Documents inside a folder, tags, search, filters and custom queries.",
+      "item": [
+        {
+          "name": "Create document in folder (expires soon)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expiry date 10 days from today (YYYY-MM-DD), so this document shows up in \"expiring in the next 30 days\"",
+                  "const soon = new Date();",
+                  "soon.setDate(soon.getDate() + 10);",
+                  "pm.collectionVariables.set(\"soonDate\", soon.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const created = pm.response.json();",
+                  "pm.test(\"Document belongs to the folder and expires soon\", () => {",
+                  "    pm.expect(created.id).to.be.a(\"number\");",
+                  "    pm.expect(created.folderId).to.eql(Number(pm.collectionVariables.get(\"folderId\")));",
+                  "    pm.expect(created.type).to.eql(\"IDENTITY\");",
+                  "    pm.expect(created.expiryDate).to.eql(pm.collectionVariables.get(\"soonDate\"));",
+                  "});",
+                  "pm.collectionVariables.set(\"documentId\", created.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ]
+            },
+            "description": "The pre-request script sets {{soonDate}} to 10 days from today, so this document shows up in the expiring query. Saves {{documentId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Passport\",\n  \"description\": \"Scan of my passport\",\n  \"type\": \"IDENTITY\",\n  \"expiryDate\": \"{{soonDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create second document in folder",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.collectionVariables.set(\"secondDocumentId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ]
+            },
+            "description": "A contract that expires far in the future. Saves {{secondDocumentId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Home insurance contract\",\n  \"description\": \"Yearly home insurance\",\n  \"type\": \"CONTRACT\",\n  \"expiryDate\": \"2099-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create document - validation error (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "",
+                  "const errors = pm.response.json().errors;",
+                  "pm.test(\"Title and type are reported as invalid\", () => {",
+                  "    pm.expect(errors.title).to.eql(\"Document title is required\");",
+                  "    pm.expect(errors.type).to.eql(\"Type is required (INVOICE, RECEIPT, CONTRACT, CERTIFICATE, IDENTITY or OTHER)\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ]
+            },
+            "description": "Blank title and missing type are rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create document - folder not found (404)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Expiry date 10 days from today (YYYY-MM-DD), so this document shows up in \"expiring in the next 30 days\"",
+                  "const soon = new Date();",
+                  "soon.setDate(soon.getDate() + 10);",
+                  "pm.collectionVariables.set(\"soonDate\", soon.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/999999/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "999999",
+                "documents"
+              ]
+            },
+            "description": "A document cannot be created in a folder that does not exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Passport\",\n  \"description\": \"Scan of my passport\",\n  \"type\": \"IDENTITY\",\n  \"expiryDate\": \"{{soonDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get all documents (paged and sorted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Returns one document per page, sorted by title descending\", () => {",
+                  "    pm.expect(body.page.size).to.eql(1);",
+                  "    pm.expect(body.content.length).to.be.at.most(1);",
+                  "    pm.expect(body.page.totalElements).to.be.at.least(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents?page=0&size=1&sort=title,desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                },
+                {
+                  "key": "sort",
+                  "value": "title,desc"
+                }
+              ]
+            },
+            "description": "Pageable + Sort: ?page=0&size=1&sort=title,desc"
+          }
+        },
+        {
+          "name": "Get all documents - unknown sort field (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents?sort=nonsense",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "nonsense"
+                }
+              ]
+            },
+            "description": "Sorting by a field that does not exist returns 400 instead of 500."
+          }
+        },
+        {
+          "name": "Get document by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Returns the created document\", () => {",
+                  "    pm.expect(pm.response.json().title).to.eql(\"Passport\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "@PathVariable example."
+          }
+        },
+        {
+          "name": "Update document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Description is updated\", () => {",
+                  "    pm.expect(pm.response.json().description).to.eql(\"Scan of my new passport\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Replaces title, description, type and expiry date.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Passport\",\n  \"description\": \"Scan of my new passport\",\n  \"type\": \"IDENTITY\",\n  \"expiryDate\": \"{{soonDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign tags to document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Document now has the tag\", () => {",
+                  "    pm.expect(pm.response.json().tags.map(tag => tag.id)).to.eql([Number(pm.collectionVariables.get(\"tagId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}/tags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}",
+                "tags"
+              ]
+            },
+            "description": "Many-to-many: replaces the tags of the document.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tagIds\": [{{tagId}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign tags - tag not found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}/tags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}",
+                "tags"
+              ]
+            },
+            "description": "Every tag id must exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tagIds\": [999999]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Search documents by title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Finds the document, ignoring upper/lower case\", () => {",
+                  "    pm.expect(pm.response.json().content.map(doc => doc.id)).to.include(Number(pm.collectionVariables.get(\"documentId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/search?title=PASS&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "PASS"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Method-name query findByTitleContainingIgnoreCase (paged)."
+          }
+        },
+        {
+          "name": "Search documents by title and type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const documents = pm.response.json().content;",
+                  "pm.test(\"Only CONTRACT documents are returned\", () => {",
+                  "    pm.expect(documents.map(doc => doc.id)).to.include(Number(pm.collectionVariables.get(\"secondDocumentId\")));",
+                  "    documents.forEach(doc => pm.expect(doc.type).to.eql(\"CONTRACT\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/search?title=insurance&type=CONTRACT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "insurance"
+                },
+                {
+                  "key": "type",
+                  "value": "CONTRACT"
+                }
+              ]
+            },
+            "description": "Method-name query findByTitleContainingIgnoreCaseAndType (paged)."
+          }
+        },
+        {
+          "name": "Get folder documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Folder has both documents\", () => {",
+                  "    pm.expect(pm.response.json().map(doc => doc.id))",
+                  "        .to.have.members([Number(pm.collectionVariables.get(\"documentId\")), Number(pm.collectionVariables.get(\"secondDocumentId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ]
+            },
+            "description": "Method-name query findByFolderId."
+          }
+        },
+        {
+          "name": "Get folder documents by type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Only the IDENTITY document is returned\", () => {",
+                  "    pm.expect(pm.response.json().map(doc => doc.id)).to.eql([Number(pm.collectionVariables.get(\"documentId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents?type=IDENTITY",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "IDENTITY"
+                }
+              ]
+            },
+            "description": "Method-name query findByFolderIdAndType."
+          }
+        },
+        {
+          "name": "Get folder documents - unknown type (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}/documents?type=WRONG",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "WRONG"
+                }
+              ]
+            },
+            "description": "Type must be INVOICE, RECEIPT, CONTRACT, CERTIFICATE, IDENTITY or OTHER."
+          }
+        },
+        {
+          "name": "Get documents expiring in the next 30 days",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const ids = pm.response.json().map(doc => doc.id);",
+                  "pm.test(\"Contains the document expiring soon but not the one expiring in 2099\", () => {",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"documentId\")));",
+                  "    pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(\"secondDocumentId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/expiring",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "expiring"
+              ]
+            },
+            "description": "Custom @Query findExpiringBetween: expiry date between today and today + 30 days (the default)."
+          }
+        },
+        {
+          "name": "Get expiring documents - negative days (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/expiring?days=-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "expiring"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "-1"
+                }
+              ]
+            },
+            "description": "@Min(0) on the days request parameter."
+          }
+        },
+        {
+          "name": "Get documents by tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const ids = pm.response.json().map(doc => doc.id);",
+                  "pm.test(\"Contains only the tagged document\", () => {",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"documentId\")));",
+                  "    pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(\"secondDocumentId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/by-tag?name=IMPORTANT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "by-tag"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "IMPORTANT"
+                }
+              ]
+            },
+            "description": "Custom @Query findByTagName (case-insensitive)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. File upload",
+      "description": "File upload with MultipartFile (multipart/form-data).",
+      "item": [
+        {
+          "name": "Upload document file",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const path = pm.response.json().filePath;",
+                  "pm.test(\"File is stored in the uploads folder\", () => {",
+                  "    pm.expect(path).to.match(/^uploads.+_sample-document\\.txt$/);",
+                  "});",
+                  "pm.collectionVariables.set(\"filePath\", path);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}",
+                "file"
+              ]
+            },
+            "description": "Sends postman/sample-document.txt in the form field \"file\". In the Postman app, re-select the file if it shows as missing.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/sample-document.txt"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get document - file path is saved",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Path is stored in the database\", () => {",
+                  "    pm.expect(pm.response.json().filePath).to.eql(pm.collectionVariables.get(\"filePath\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "Reads the document again to prove the path was saved."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Cleanup",
+      "description": "Deletes the data created by this run.",
+      "item": [
+        {
+          "name": "Delete document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{secondDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{secondDocumentId}}"
+              ]
+            },
+            "description": "@DeleteMapping example."
+          }
+        },
+        {
+          "name": "Get deleted document (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{secondDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{secondDocumentId}}"
+              ]
+            },
+            "description": "The document is gone."
+          }
+        },
+        {
+          "name": "Delete folder",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/folders/{{folderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "folders",
+                "{{folderId}}"
+              ]
+            },
+            "description": "Deleting a folder also deletes its documents (cascade)."
+          }
+        },
+        {
+          "name": "Get document of deleted folder (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "documents",
+                "{{documentId}}"
+              ]
+            },
+            "description": "The folder's document was deleted together with the folder."
+          }
+        }
+      ]
+    }
+  ]
+}

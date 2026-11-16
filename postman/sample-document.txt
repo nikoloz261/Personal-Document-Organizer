@@ -1,0 +1,1 @@
+Sample document used by the Postman collection to test the document file upload.
