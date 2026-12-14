@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.mock.web.MockMultipartFile;
+import com.documentorganizer.dto.FileUploadRequest;
 
 import com.documentorganizer.exception.InvalidFileException;
 
@@ -29,7 +29,7 @@ class FileStorageServiceTest {
 
     @Test
     void store_savesFileAndReturnsItsPath() throws IOException {
-        MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", "content".getBytes());
+        FileUploadRequest file = new FileUploadRequest("report.pdf", "content".getBytes());
 
         Path storedFile = Path.of(fileStorageService.store(file));
 
@@ -40,7 +40,7 @@ class FileStorageServiceTest {
 
     @Test
     void store_givesEveryUploadAUniqueName() {
-        MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", "content".getBytes());
+        FileUploadRequest file = new FileUploadRequest("report.pdf", "content".getBytes());
 
         String firstPath = fileStorageService.store(file);
         String secondPath = fileStorageService.store(file);
@@ -50,7 +50,7 @@ class FileStorageServiceTest {
 
     @Test
     void store_dropsFolderPartsFromFileName() {
-        MockMultipartFile file = new MockMultipartFile("file", "../../evil.txt", "text/plain", "x".getBytes());
+        FileUploadRequest file = new FileUploadRequest("../../evil.txt", "x".getBytes());
 
         Path storedFile = Path.of(fileStorageService.store(file));
 
@@ -60,7 +60,7 @@ class FileStorageServiceTest {
 
     @Test
     void store_rejectsEmptyFile() {
-        MockMultipartFile emptyFile = new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0]);
+        FileUploadRequest emptyFile = new FileUploadRequest("empty.txt", new byte[0]);
 
         assertThatThrownBy(() -> fileStorageService.store(emptyFile))
                 .isInstanceOf(InvalidFileException.class)
@@ -70,10 +70,24 @@ class FileStorageServiceTest {
     @Test
     void store_throwsWhenFileCannotBeWritten() {
         FileStorageService serviceWithMissingFolder = new FileStorageService(uploadDirectory.resolve("missing"));
-        MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", "content".getBytes());
+        FileUploadRequest file = new FileUploadRequest("report.pdf", "content".getBytes());
 
         assertThatThrownBy(() -> serviceWithMissingFolder.store(file))
                 .isInstanceOf(UncheckedIOException.class)
                 .hasMessageStartingWith("Could not store file");
+    }
+
+    @Test
+    void store_rejectsFilesOver10MiB() {
+        var file = new FileUploadRequest("large.bin", new byte[10 * 1024 * 1024 + 1]);
+        assertThatThrownBy(() -> fileStorageService.store(file))
+                .isInstanceOf(org.springframework.web.multipart.MaxUploadSizeExceededException.class);
+    }
+
+    @Test
+    void store_removesWindowsSpecialFilenameCharacters() {
+        Path stored = Path.of(fileStorageService.store(new FileUploadRequest("report.txt:payload", new byte[]{1})));
+        assertThat(stored.getFileName().toString()).endsWith("_report.txt_payload");
+        assertThat(stored.getParent()).isEqualTo(uploadDirectory);
     }
 }

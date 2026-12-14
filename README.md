@@ -1,9 +1,9 @@
 # Personal Document Organizer
 
-Spring Boot midterm project. Users create **folders**, store **documents** in them (invoices, contracts, IDs, ...),
+Spring Boot REST service extended from the midterm project with database-backed Spring Security and OpenAPI documentation. Users create **folders**, store **documents** in them (invoices, contracts, IDs, ...),
 organize documents with **tags** and upload the actual **file** for each document.
 
-**Tech:** Java 21, Spring Boot 4.1 (Web MVC, Data JPA, Validation), H2 database.
+**Tech:** Java 21, Spring Boot 4.1.2 (Web MVC, Data JPA, Validation, Security), BCrypt, H2 database, springdoc-openapi 3.3.0.
 
 ## Running
 
@@ -11,11 +11,33 @@ organize documents with **tags** and upload the actual **file** for each documen
 ./mvnw spring-boot:run
 ```
 
-The app runs on `http://localhost:8080`.
+The app runs on `http://localhost:8080`. On Windows, use `./mvnw.cmd spring-boot:run`.
+
+## Authentication and Swagger
+
+1. Open `http://localhost:8080/swagger-ui.html`.
+2. Execute `POST /api/auth/register` with `{"username":"student","password":"ExamPassword123!"}`. Choose your own credentials; there is no default account.
+3. Click **Authorize**, enter the registered username and password, then test protected endpoints.
+4. Execute `GET /api/profile` to verify authentication.
+
+Registration stores a BCrypt hash in the `app_users` table in the existing persistent H2 database. Passwords and hashes are never returned by the API. Usernames have 3?50 lowercase letters, digits, dots, underscores or hyphens. Passwords need at least 8 characters and cannot exceed 72 UTF-8 bytes. Duplicate usernames return `409 Conflict`.
+
+| Access | Endpoints |
+|--------|-----------|
+| Public | GET folder/document/tag endpoints, POST `/api/auth/register`, Swagger UI/OpenAPI, `/upload.html` |
+| Authenticated | `/api/profile` and all other `/api/**` operations, including POST, PUT and DELETE |
+| Denied | Other routes, including the H2 web console |
+
+`SecurityConfig` overrides the defaults with stateless HTTP Basic authentication, database-backed `DatabaseUserDetailsService`, a BCrypt encoder, and disabled CSRF and form login. Credentials must accompany every protected request. No session is created, so no session logout endpoint is needed: clients log out by removing their Authorization header (Swagger's **Logout** clears its credentials). Use HTTPS when deploying HTTP Basic outside localhost.
+
+All users share the same document collection; the assignment's access policy permits public reads and requires authentication for writes. Per-user document ownership is not implemented. The database console is disabled to prevent bypassing API access controls.
+
+`OpenApiConfig` defines the Basic authentication scheme and marks protected operations. Public operations remain usable without Authorize. Springdoc automatically documents controller methods, request validation and response schemas. See the [springdoc integration documentation](https://springdoc.org/) and [Spring Security HTTP Basic documentation](https://docs.spring.io/spring-security/reference/7.0/servlet/authentication/passwords/basic.html).
 
 | What               | Where                                                                       |
 |--------------------|-----------------------------------------------------------------------------|
-| H2 database console | `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:file:./data/documents-db`, user `sa`, no password) |
+| Swagger UI | `http://localhost:8080/swagger-ui.html` (public) |
+| OpenAPI JSON | `http://localhost:8080/v3/api-docs` (public) |
 | HTML upload form   | `http://localhost:8080/upload.html`                                         |
 | Uploaded files     | `./uploads` folder                                                          |
 
@@ -72,7 +94,7 @@ Document types: `INVOICE`, `RECEIPT`, `CONTRACT`, `CERTIFICATE`, `IDENTITY`, `OT
 | GET    | `/api/documents/expiring?days=30`                  | Documents expiring within the next N days (default 30) |
 | GET    | `/api/documents/by-tag?name=important`             | Documents that have the given tag             |
 | PUT    | `/api/documents/{id}/tags`                         | Assign tags, body `{ "tagIds": [1, 2] }`      |
-| POST   | `/api/documents/{id}/file`                         | Upload the file (`multipart/form-data`, field `file`) |
+| POST   | `/api/documents/{id}/file`                         | Upload JSON: `{"filename":"sample.txt","contentBase64":"SGVsbG8="}` |
 
 ### Tags
 
@@ -80,25 +102,29 @@ Document types: `INVOICE`, `RECEIPT`, `CONTRACT`, `CERTIFICATE`, `IDENTITY`, `OT
 |--------|-------------|----------------------------|
 | POST   | `/api/tags` | Create a tag               |
 | GET    | `/api/tags` | List all tags (by name)    |
+| GET | `/api/tags/{id}` | Get a tag |
+| PUT | `/api/tags/{id}` | Update a tag |
+| DELETE | `/api/tags/{id}` | Delete a tag and remove its document associations |
 
 ### Example requests
 
 ```bash
 # Create a folder
-curl -X POST localhost:8080/api/folders -H "Content-Type: application/json" \
+curl -u student:ExamPassword123! -X POST localhost:8080/api/folders -H "Content-Type: application/json" \
      -d '{"name": "Personal", "description": "Private papers"}'
 
 # Create a document inside folder 1
-curl -X POST localhost:8080/api/folders/1/documents -H "Content-Type: application/json" \
+curl -u student:ExamPassword123! -X POST localhost:8080/api/folders/1/documents -H "Content-Type: application/json" \
      -d '{"title": "Passport", "description": "Scan of my passport", "type": "IDENTITY", "expiryDate": "2027-06-30"}'
 
 # Create a tag and assign it to document 1
-curl -X POST localhost:8080/api/tags -H "Content-Type: application/json" \
+curl -u student:ExamPassword123! -X POST localhost:8080/api/tags -H "Content-Type: application/json" \
      -d '{"name": "important", "color": "#FF5733"}'
-curl -X PUT localhost:8080/api/documents/1/tags -H "Content-Type: application/json" -d '{"tagIds": [1]}'
+curl -u student:ExamPassword123! -X PUT localhost:8080/api/documents/1/tags -H "Content-Type: application/json" -d '{"tagIds": [1]}'
 
 # Upload the file for document 1
-curl -X POST localhost:8080/api/documents/1/file -F "file=@/path/to/passport.pdf"
+curl -u student:ExamPassword123! -X POST localhost:8080/api/documents/1/file \
+     -H "Content-Type: application/json" -d '{"filename":"sample.txt","contentBase64":"SGVsbG8="}'
 
 # Documents that expire within the next 365 days
 curl "localhost:8080/api/documents/expiring?days=365"
@@ -106,13 +132,16 @@ curl "localhost:8080/api/documents/expiring?days=365"
 
 ### Postman
 
-`postman/Personal-Document-Organizer.postman_collection.json` has 33 requests covering every endpoint, each with
-tests. With the app running, run the whole collection in order: it creates data, checks every feature, then
-deletes what it created.
+`postman/Personal-Document-Organizer.postman_collection.json` has 43 requests covering authentication, CRUD, validation, JSON uploads and cleanup. Run the collection in order. It registers a unique database user per run and uses collection-level HTTP Basic credentials. Document/folder/tag records are cleaned up; the registered test user and uploaded file remain in the local database/uploads directory.
 
-- **Postman app:** Import the file → open the collection → **Run**. If the upload request shows the file as
-  missing, select `postman/sample-document.txt` in its Body tab.
-- **Postman CLI** (from the project folder): `postman collection run postman/Personal-Document-Organizer.postman_collection.json`
+- **Postman app:** Import the collection and select **Run**. No file selection is needed for JSON uploads.
+- **Postman CLI:** `postman collection run postman/Personal-Document-Organizer.postman_collection.json`
+
+## JSON errors and uploads
+
+Successful API responses use `application/json` (deletions return an empty `204`). Error responses use structured `application/problem+json` with `status`, `title` and `detail`. `GlobalExceptionHandler` handles missing ids, validation, malformed JSON, invalid parameters, unsupported media types and unexpected failures. Validation errors include a field-level `errors` object. Security filters use `RestSecurityHandler` for JSON `401`/`403` responses, and `401` includes the Basic challenge header.
+
+To meet the JSON-only API requirement, file uploads now accept `filename` and Base64 `contentBase64` in JSON instead of multipart form data. The decoded file limit is 10 MiB (`413` for larger files). Empty files, missing fields and invalid Base64 are rejected. The upload page and Postman collection use this same JSON contract.
 
 Invalid input returns `400` with the failing fields:
 
@@ -133,5 +162,21 @@ Invalid input returns `400` with the failing fields:
 | HTTP method annotations             | `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping` in controllers |
 | `@PathVariable` / `@RequestParam` / `@RequestBody` | e.g. `DocumentController.uploadFile`, `searchDocuments`, `updateDocument` |
 | Validation + `@Valid`               | `dto` records (`@NotBlank`, `@NotNull`, `@Size`, `@Pattern`, `@NotEmpty`) and `@Min` on `days` in `DocumentController.getExpiringDocuments` |
-| File upload (`MultipartFile`)       | `DocumentController.uploadFile` → `FileStorageService`; path saved in `Document.filePath`; `upload.html` form uses `enctype="multipart/form-data"` |
+| File upload (JSON)       | `DocumentController.uploadFile` → `FileStorageService`; path saved in `Document.filePath`; `upload.html` sends Base64 content as JSON |
 | Pagination & sorting                | `Pageable` + `@PageableDefault` on list/search endpoints, `Sort` in `TagService` and `findExpiringBetween` |
+
+## Final assignment requirements
+
+| Requirement | Implementation |
+|-------------|----------------|
+| JSON REST CRUD | `FolderController`, `DocumentController`, `TagController`; explicit JSON media types |
+| Endpoint protection | `SecurityConfig`; public reads/registration/Swagger, authenticated writes/profile |
+| REST authentication | Stateless HTTP Basic, no HTML login; CSRF disabled |
+| Database credentials | `AppUser`, `UserRepository`, `DatabaseUserDetailsService`, `UserService` |
+| Password hashing | `BCryptPasswordEncoder` bean; hashes stored in `app_users.password_hash` |
+| Centralized JSON errors | `GlobalExceptionHandler` (`@RestControllerAdvice`) and security filter error handlers |
+| Interactive documentation | springdoc starter, `OpenApiConfig`, Swagger **Authorize** for protected calls |
+
+## Tests
+
+Run `./mvnw test` (Windows: `./mvnw.cmd test`) or `mvn test` with Java 21 or newer. Tests use in-memory H2 databases and upload directories under `target`, separate from your local data. The suite covers existing CRUD/search, database authentication, BCrypt hashing, public/protected endpoints, stateless requests without CSRF tokens, JSON errors, tag association cleanup, JSON uploads and the generated OpenAPI document.

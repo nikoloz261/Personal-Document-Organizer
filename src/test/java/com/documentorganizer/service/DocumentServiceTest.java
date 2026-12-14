@@ -25,7 +25,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.mock.web.MockMultipartFile;
+import com.documentorganizer.dto.FileUploadRequest;
 
 import com.documentorganizer.dto.DocumentRequest;
 import com.documentorganizer.dto.DocumentResponse;
@@ -291,7 +291,7 @@ class DocumentServiceTest {
     @Test
     void uploadFile_storesFileAndSavesItsPath() {
         Document document = document(10L, "Passport");
-        MockMultipartFile file = new MockMultipartFile("file", "passport.pdf", "application/pdf", "pdf".getBytes());
+        FileUploadRequest file = new FileUploadRequest("passport.pdf", "pdf".getBytes());
         when(documentRepository.findById(10L)).thenReturn(Optional.of(document));
         when(fileStorageService.store(file)).thenReturn("uploads/abc_passport.pdf");
 
@@ -303,7 +303,7 @@ class DocumentServiceTest {
 
     @Test
     void uploadFile_throwsWhenDocumentMissing() {
-        MockMultipartFile file = new MockMultipartFile("file", "passport.pdf", "application/pdf", "pdf".getBytes());
+        FileUploadRequest file = new FileUploadRequest("passport.pdf", "pdf".getBytes());
         when(documentRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> documentService.uploadFile(99L, file))

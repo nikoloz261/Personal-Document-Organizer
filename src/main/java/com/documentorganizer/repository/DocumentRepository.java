@@ -16,6 +16,7 @@ import com.documentorganizer.entity.DocumentType;
 
 @Repository
 public interface DocumentRepository extends JpaRepository<Document, Long> {
+    List<Document> findByTagsId(Long tagId);
 
     // ---------- Method-name queries: Spring builds the query from the method name ----------
 

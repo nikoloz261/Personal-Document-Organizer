@@ -29,7 +29,7 @@ import com.documentorganizer.service.FolderService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/folders")
+@RequestMapping(value = "/api/folders", produces = "application/json")
 public class FolderController {
 
     private final FolderService folderService;
@@ -41,7 +41,7 @@ public class FolderController {
         this.documentService = documentService;
     }
 
-    @PostMapping
+    @PostMapping(consumes = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
     public FolderResponse createFolder(@Valid @RequestBody FolderRequest request) {
         return folderService.createFolder(request);
@@ -59,7 +59,7 @@ public class FolderController {
         return folderService.getFolderById(id);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(value = "/{id}", consumes = "application/json")
     public FolderResponse updateFolder(@PathVariable Long id, @Valid @RequestBody FolderRequest request) {
         return folderService.updateFolder(id, request);
     }
@@ -72,7 +72,7 @@ public class FolderController {
 
     // ---------- Documents inside a folder ----------
 
-    @PostMapping("/{folderId}/documents")
+    @PostMapping(value = "/{folderId}/documents", consumes = "application/json")
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentResponse createDocument(@PathVariable Long folderId, @Valid @RequestBody DocumentRequest request) {
         return documentService.createDocument(folderId, request);

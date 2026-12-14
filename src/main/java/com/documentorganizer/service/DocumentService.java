@@ -10,7 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
+import com.documentorganizer.dto.FileUploadRequest;
 
 import com.documentorganizer.dto.DocumentRequest;
 import com.documentorganizer.dto.DocumentResponse;
@@ -133,7 +133,7 @@ public class DocumentService {
 
     // Saves the file on disk and remembers its path in the database
     @Transactional
-    public DocumentResponse uploadFile(Long documentId, MultipartFile file) {
+    public DocumentResponse uploadFile(Long documentId, FileUploadRequest file) {
         Document document = findDocument(documentId);
         document.setFilePath(fileStorageService.store(file));
         return DocumentResponse.from(document);

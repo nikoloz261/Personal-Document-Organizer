@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,11 +24,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.documentorganizer.config.SecurityConfig;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.MultipartFile;
+import com.documentorganizer.dto.FileUploadRequest;
 
 import com.documentorganizer.dto.DocumentRequest;
 import com.documentorganizer.dto.DocumentResponse;
@@ -39,6 +41,8 @@ import com.documentorganizer.exception.ResourceNotFoundException;
 import com.documentorganizer.service.DocumentService;
 
 @WebMvcTest(DocumentController.class)
+@Import(SecurityConfig.class)
+@WithMockUser
 class DocumentControllerTest {
 
     private static final DocumentResponse DOCUMENT = new DocumentResponse(
@@ -246,42 +250,42 @@ class DocumentControllerTest {
     void uploadFile_returnsDocumentWithFilePath() throws Exception {
         DocumentResponse withFile = new DocumentResponse(10L, "Passport", null, DocumentType.IDENTITY, null,
                 "uploads/abc_passport.pdf", 1L, List.of());
-        when(documentService.uploadFile(eq(10L), any(MultipartFile.class))).thenReturn(withFile);
+        when(documentService.uploadFile(eq(10L), any(FileUploadRequest.class))).thenReturn(withFile);
 
-        mockMvc.perform(multipart("/api/documents/10/file").file(pdfFile()))
+        mockMvc.perform(post("/api/documents/10/file").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"filename\":\"passport.pdf\",\"contentBase64\":\"cGRm\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.filePath").value("uploads/abc_passport.pdf"));
     }
 
     @Test
     void uploadFile_returns400ForInvalidFile() throws Exception {
-        when(documentService.uploadFile(eq(10L), any(MultipartFile.class)))
+        when(documentService.uploadFile(eq(10L), any(FileUploadRequest.class)))
                 .thenThrow(new InvalidFileException("Cannot upload an empty file"));
 
-        mockMvc.perform(multipart("/api/documents/10/file").file(pdfFile()))
+        mockMvc.perform(post("/api/documents/10/file").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"filename\":\"passport.pdf\",\"contentBase64\":\"cGRm\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Cannot upload an empty file"));
     }
 
     @Test
     void uploadFile_returns413WhenFileIsTooLarge() throws Exception {
-        when(documentService.uploadFile(eq(10L), any(MultipartFile.class)))
+        when(documentService.uploadFile(eq(10L), any(FileUploadRequest.class)))
                 .thenThrow(new MaxUploadSizeExceededException(10L));
 
-        mockMvc.perform(multipart("/api/documents/10/file").file(pdfFile()))
+        mockMvc.perform(post("/api/documents/10/file").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"filename\":\"passport.pdf\",\"contentBase64\":\"cGRm\"}"))
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.detail").value("File is too large"));
     }
 
     @Test
     void uploadFile_returns400WhenFileIsMissing() throws Exception {
-        mockMvc.perform(multipart("/api/documents/10/file"))
+        mockMvc.perform(post("/api/documents/10/file").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(documentService);
     }
 
-    private static MockMultipartFile pdfFile() {
-        return new MockMultipartFile("file", "passport.pdf", "application/pdf", "pdf".getBytes());
-    }
 }

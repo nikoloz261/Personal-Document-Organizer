@@ -1,29 +1,44 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Upload document file</title>
-</head>
+<head><meta charset="UTF-8"><title>Upload document file</title></head>
 <body>
 <h2>Upload document file</h2>
-
-<!-- The browser sends the file as multipart/form-data to POST /api/documents/{documentId}/file -->
-<form id="uploadForm" method="post" enctype="multipart/form-data">
-    <p>
-        <label for="documentId">Document id:</label>
-        <input type="number" id="documentId" min="1" required>
-    </p>
-    <p>
-        <label for="file">File:</label>
-        <input type="file" id="file" name="file" required>
-    </p>
+<p>Register through <a href="/swagger-ui.html">Swagger UI</a> first. Uploads use HTTP Basic authentication and JSON.</p>
+<form id="uploadForm">
+    <p><label>Username: <input id="username" autocomplete="username" required></label></p>
+    <p><label>Password: <input type="password" id="password" autocomplete="current-password" required></label></p>
+    <p><label>Document id: <input type="number" id="documentId" min="1" required></label></p>
+    <p><label>File (maximum 10 MiB): <input type="file" id="file" required></label></p>
     <button type="submit">Upload</button>
 </form>
-
+<pre id="result" role="status"></pre>
 <script>
-    // Put the chosen document id into the form's URL right before it is submitted
-    document.getElementById("uploadForm").addEventListener("submit", function () {
-        this.action = "/api/documents/" + document.getElementById("documentId").value + "/file";
+    function base64(bytes) {
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+    }
+    document.getElementById("uploadForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const result = document.getElementById("result");
+        const button = event.target.querySelector("button");
+        button.disabled = true;
+        try {
+            const file = document.getElementById("file").files[0];
+            if (file.size > 10 * 1024 * 1024) throw new Error("File exceeds 10 MiB");
+            const credentials = document.getElementById("username").value + ":" + document.getElementById("password").value;
+            const response = await fetch("/api/documents/" + document.getElementById("documentId").value + "/file", {
+                method: "POST",
+                headers: {"Content-Type": "application/json", "Authorization": "Basic " + base64(new TextEncoder().encode(credentials))},
+                body: JSON.stringify({filename: file.name, contentBase64: base64(new Uint8Array(await file.arrayBuffer()))})
+            });
+            result.textContent = response.status + " " + JSON.stringify(await response.json(), null, 2);
+        } catch (error) {
+            result.textContent = error.message;
+        } finally {
+            document.getElementById("password").value = "";
+            button.disabled = false;
+        }
     });
 </script>
 </body>

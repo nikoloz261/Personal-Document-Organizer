@@ -29,6 +29,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.documentorganizer.config.SecurityConfig;
 
 import com.documentorganizer.dto.DocumentRequest;
 import com.documentorganizer.dto.DocumentResponse;
@@ -41,6 +44,8 @@ import com.documentorganizer.service.DocumentService;
 import com.documentorganizer.service.FolderService;
 
 @WebMvcTest(FolderController.class)
+@Import(SecurityConfig.class)
+@WithMockUser
 class FolderControllerTest {
 
     private static final FolderResponse FOLDER =

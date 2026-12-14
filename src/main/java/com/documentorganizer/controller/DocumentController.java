@@ -17,10 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
 import com.documentorganizer.dto.DocumentRequest;
 import com.documentorganizer.dto.DocumentResponse;
+import com.documentorganizer.dto.FileUploadRequest;
 import com.documentorganizer.dto.TagAssignmentRequest;
 import com.documentorganizer.entity.DocumentType;
 import com.documentorganizer.service.DocumentService;
@@ -29,7 +28,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 
 @RestController
-@RequestMapping("/api/documents")
+@RequestMapping(value = "/api/documents", produces = "application/json")
 public class DocumentController {
 
     private final DocumentService documentService;
@@ -49,7 +48,7 @@ public class DocumentController {
         return documentService.getDocumentById(id);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping(value = "/{id}", consumes = "application/json")
     public DocumentResponse updateDocument(@PathVariable Long id, @Valid @RequestBody DocumentRequest request) {
         return documentService.updateDocument(id, request);
     }
@@ -82,14 +81,14 @@ public class DocumentController {
     }
 
     // Body example: { "tagIds": [1, 2] }
-    @PutMapping("/{id}/tags")
+    @PutMapping(value = "/{id}/tags", consumes = "application/json")
     public DocumentResponse assignTags(@PathVariable Long id, @Valid @RequestBody TagAssignmentRequest request) {
         return documentService.assignTags(id, request.tagIds());
     }
 
-    // Send as multipart/form-data with the file in a field named "file"
-    @PostMapping(value = "/{id}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public DocumentResponse uploadFile(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+    // JSON contains the original filename and Base64-encoded file content.
+    @PostMapping(value = "/{id}/file", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public DocumentResponse uploadFile(@PathVariable Long id, @Valid @RequestBody FileUploadRequest file) {
         return documentService.uploadFile(id, file);
     }
 }
